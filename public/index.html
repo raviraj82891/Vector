@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Local Vector Database Demo — Compare HNSW, KD-Tree, and Brute Force search with interactive 2D visualization and Ollama-powered RAG.">
+    <title>VectorDB — Local Vector Database Demo</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+
+        <!-- ================================================================
+             Header
+             ================================================================ -->
+        <header class="app-header">
+            <div class="app-logo">
+                <div class="logo-icon">⚡</div>
+                <div class="logo-text">
+                    <h1>VectorDB</h1>
+                    <span>Local Vector Database Demo</span>
+                </div>
+            </div>
+            <div class="header-stats">
+                <div class="stat-chip">
+                    <span>Vectors</span>
+                    <span class="value" id="stat-vectors">—</span>
+                </div>
+                <div class="stat-chip">
+                    <span>Doc Chunks</span>
+                    <span class="value" id="stat-docs">—</span>
+                </div>
+                <div class="stat-chip" id="stat-ollama">
+                    <span>Ollama</span>
+                    <span class="value">—</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ================================================================
+             Tab Navigation
+             ================================================================ -->
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="explorer" id="tab-btn-explorer">
+                <span class="tab-icon">📊</span> Vector Explorer
+            </button>
+            <button class="tab-btn" data-tab="rag" id="tab-btn-rag">
+                <span class="tab-icon">📄</span> Document RAG
+            </button>
+        </nav>
+
+        <!-- ================================================================
+             Tab 1: Vector Explorer
+             ================================================================ -->
+        <div class="tab-content active" id="tab-explorer">
+            <div class="explorer-grid">
+
+                <!-- Chart Panel -->
+                <div class="card chart-panel">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="icon">🗺️</span> 2D Vector Space
+                        </span>
+                        <span style="font-size: 0.78rem; color: var(--text-muted);">Click to set query point</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="scatter-chart"></canvas>
+                    </div>
+                    <div class="chart-legend">
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: var(--cluster-1);"></span>
+                            Technology
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: var(--cluster-2);"></span>
+                            Nature
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: var(--cluster-3);"></span>
+                            Music
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: var(--cluster-query);"></span>
+                            Query
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls Panel -->
+                <div class="card controls-panel">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="icon">🔍</span> Search Controls
+                        </span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="query-vector">Query Vector</label>
+                        <input type="text" class="form-input" id="query-vector"
+                               placeholder="5.0, 5.0" value="5.0, 5.0">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Algorithms</label>
+                        <div class="checkbox-group">
+                            <label class="algo-checkbox checked">
+                                <input type="checkbox" class="algo-check" value="bruteforce" checked>
+                                Brute Force
+                            </label>
+                            <label class="algo-checkbox checked">
+                                <input type="checkbox" class="algo-check" value="kdtree" checked>
+                                KD-Tree
+                            </label>
+                            <label class="algo-checkbox checked">
+                                <input type="checkbox" class="algo-check" value="hnsw" checked>
+                                HNSW
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="metric-select">Distance Metric</label>
+                        <select class="form-select" id="metric-select">
+                            <option value="euclidean">Euclidean (L2)</option>
+                            <option value="cosine">Cosine</option>
+                            <option value="manhattan">Manhattan (L1)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="k-input">Results (k)</label>
+                        <input type="number" class="form-input" id="k-input"
+                               value="5" min="1" max="30">
+                    </div>
+
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="runSearch()" id="search-btn">
+                            🔍 Search
+                        </button>
+                        <button class="btn btn-secondary" onclick="runBenchmark()" id="benchmark-btn">
+                            ⏱️ Benchmark All
+                        </button>
+                    </div>
+
+                    <div id="search-status" class="status-msg"></div>
+
+                    <!-- Insert / Delete -->
+                    <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--glass-border);">
+                        <span class="card-title" style="margin-bottom: 12px; display: block;">
+                            <span class="icon">➕</span> Manage Vectors
+                        </span>
+                        <div class="insert-row">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" for="insert-label">Label</label>
+                                <input type="text" class="form-input" id="insert-label"
+                                       placeholder="My Vector">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" for="insert-data">Data (x, y)</label>
+                                <input type="text" class="form-input" id="insert-data"
+                                       placeholder="3.5, 6.0">
+                            </div>
+                            <button class="btn btn-primary btn-sm" onclick="insertVector()"
+                                    style="margin-bottom: 1px;">Insert</button>
+                        </div>
+                        <div style="display: flex; gap: 10px; margin-top: 10px; align-items: end;">
+                            <div class="form-group" style="margin-bottom: 0; flex: 0 0 100px;">
+                                <label class="form-label" for="delete-id">Vector ID</label>
+                                <input type="number" class="form-input" id="delete-id" placeholder="1">
+                            </div>
+                            <button class="btn btn-danger btn-sm" onclick="deleteVector()"
+                                    style="margin-bottom: 1px;">Delete</button>
+                        </div>
+                        <div id="insert-status" class="status-msg"></div>
+                    </div>
+                </div>
+
+                <!-- Results Panel (Side-by-Side) -->
+                <div class="card results-panel">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="icon">📋</span> Search Results — Side-by-Side Comparison
+                        </span>
+                    </div>
+                    <div class="results-grid" id="results-grid">
+                        <div class="result-column">
+                            <div class="result-column-header">
+                                <span class="algo-name bruteforce">Brute Force</span>
+                                <span class="algo-time">—</span>
+                            </div>
+                            <div class="result-empty">Run a search to see results</div>
+                        </div>
+                        <div class="result-column">
+                            <div class="result-column-header">
+                                <span class="algo-name kdtree">KD-Tree</span>
+                                <span class="algo-time">—</span>
+                            </div>
+                            <div class="result-empty">Run a search to see results</div>
+                        </div>
+                        <div class="result-column">
+                            <div class="result-column-header">
+                                <span class="algo-name hnsw">HNSW</span>
+                                <span class="algo-time">—</span>
+                            </div>
+                            <div class="result-empty">Run a search to see results</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================
+             Tab 2: Document RAG
+             ================================================================ -->
+        <div class="tab-content" id="tab-rag">
+            <div class="rag-grid">
+
+                <!-- Document Input -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="icon">📝</span> Document Input
+                        </span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="doc-text">Paste text to embed</label>
+                        <textarea class="form-textarea doc-textarea" id="doc-text"
+                                  placeholder="Paste a document, article, or any text here. It will be split into chunks and embedded using Ollama (nomic-embed-text) or the built-in local fallback if Ollama is offline..."></textarea>
+                    </div>
+                    <button class="btn btn-primary" onclick="embedDocument()" id="embed-btn">
+                        📦 Embed & Store
+                    </button>
+                    <div id="doc-status" class="status-msg"></div>
+                </div>
+
+                <!-- Retrieved Context -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="icon">🎯</span> Retrieved Context
+                        </span>
+                    </div>
+                    <div class="context-panel" id="context-panel">
+                        <div class="result-empty">
+                            Ask a question to see retrieved chunks here
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Question Input & Answer -->
+                <div class="card rag-full">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="icon">💬</span> Ask a Question
+                        </span>
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-bottom: 14px;">
+                        <input type="text" class="form-input" id="rag-question"
+                               placeholder="Ask a question about your documents..."
+                               style="font-family: 'Inter', sans-serif;"
+                               onkeydown="if(event.key==='Enter') askQuestion()">
+                        <button class="btn btn-primary" onclick="askQuestion()" id="ask-btn"
+                                style="white-space: nowrap;">
+                            💬 Ask
+                        </button>
+                    </div>
+                    <div id="rag-status" class="status-msg"></div>
+                    <div class="form-label" style="margin-top: 10px;">Streaming Answer</div>
+                    <div class="answer-area" id="answer-area">
+                        <span style="color: var(--text-muted);">The answer will stream here in real-time...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>

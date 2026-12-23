@@ -1,0 +1,19 @@
+# Build artifacts
+server.exe
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+build/
+build_out.txt
+build_err.txt
+
+# Downloaded header-only dependencies (auto-fetched by setup.ps1 / run.ps1)
+deps/
+
+# Editor / OS files
+.vscode/
+*.code-workspace
+.DS_Store
+Thumbs.db
